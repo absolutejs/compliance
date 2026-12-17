@@ -6,6 +6,23 @@
 			"changes": [
 				{
 					"kind": "added",
+					"summary": "Sign scoped evidence histories, restore exact records offline and reconcile collection windows and exception reviews",
+					"symbols": [
+						"appendEvidence",
+						"restoreEvidence",
+						"verifyEvidenceArchive",
+						"reconcileCollections",
+						"assessException"
+					]
+				}
+			],
+			"date": "2026-12-17",
+			"version": "0.10.0"
+		},
+		{
+			"changes": [
+				{
+					"kind": "added",
 					"summary": "Trace deployment jobs, workflow attempts, release artifact evidence and independent GitHub pull request approvals",
 					"symbols": [
 						"traceRelease",
