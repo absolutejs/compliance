@@ -510,3 +510,5 @@ export function populationCollector(
     },
   };
 }
+
+export * from "./soc2Trace";

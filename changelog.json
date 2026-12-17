@@ -6,6 +6,21 @@
 			"changes": [
 				{
 					"kind": "added",
+					"summary": "Trace deployment jobs, workflow attempts, release artifact evidence and independent GitHub pull request approvals",
+					"symbols": [
+						"traceRelease",
+						"githubReviewSource",
+						"githubDeploymentSource"
+					]
+				}
+			],
+			"date": "2026-12-17",
+			"version": "0.9.0"
+		},
+		{
+			"changes": [
+				{
+					"kind": "added",
 					"summary": "Prepare scoped SOC 2 evidence with independent reviews, daily checks, coverage gaps and digest-verifiable exports via the soc2 subpath",
 					"symbols": [
 						"assessSoc2",

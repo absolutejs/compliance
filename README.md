@@ -274,3 +274,17 @@ BSL-1.1 with named carveout against hosted compliance / GRC SaaS
 (Vanta, Drata, Secureframe, OneTrust, TrustCloud, Sprinto,
 Tugboat Logic). See `LICENSE`. Change date: **2030-05-31** →
 Apache 2.0.
+
+### Release evidence pilot
+
+Run `bun run build` and then `node examples/release-evidence.mjs` from this checkout. The example uses the built server entry point with synthetic records and a simulated GitHub transport. Compare a current approval, a changed revision and an inaccessible source.
+
+- `githubReviewSource(repository, request)` reads one repository's merged pull requests and review pages using GitHub REST. Supply a server-side GET transport that respects abort signals and redirect rejection. Use a repository-scoped read-only credential, keep it out of URLs and never log response bodies. No provider credentials are needed for the demo.
+- `traceRelease(input, source, asOf)` compares an observed deployment with a trusted receipt result and checks prior approvals for each supplied PR. Pass epoch milliseconds, stable numeric GitHub account IDs and full commit and binary hashes. The host must resolve every contributor, distinguish automation accounts, establish authorized humans and supply the policy version applicable at release. Use a null policy where no review policy applies.
+- The host must independently establish the complete change inventory for the exact release tip. Set `rangeComplete` to false for any unexplained commit, direct change in a mixed release, uncertain merge mapping or missing page of the inventory. Do not infer a complete inventory from one PR. For a standalone direct push, supply an empty change list. Disabled and pre-activation policies do not fetch reviews.
+- The host verifies the signed build or CI provenance, including signing trust, source, environment, configuration, toolchain, diagnostics and executable digest. Never take the verification field from a browser or untrusted receipt. A matching digest does not prove that traffic switched to that binary. Collect activation and health evidence independently.
+- The exported record separates artifact comparison from prior approval. The adapter sees the current GitHub review state, including dismissals. It cannot reconstruct past permissions or historical state on its own. Archive dated snapshots and preserve all exceptions. An unavailable source, ambiguous ordering or stale approval cannot supply a positive result. Use the separate digest with `verifySoc2Digest` and store it independently.
+
+Use `githubDeploymentSource(repository, request)` with two deployment IDs, the independently observed running SHA, the branch, environment, workflow path and exact step names. It follows each successful deployment status to its specific job and run attempt. For forward ranges it compares commits and lists candidate PRs. Supply read access to deployments, actions, repository contents and pull requests. The collector returns an unavailable result on inconsistent metadata, interrupted pagination or ranges above 200 commits. Use adjacent deployment pairs for manageable ranges. A non-forward change or repeated revision is reported separately.
+
+The host must establish that the two deployments are consecutive and account for manual releases. PR associations are candidates only. A skipped compile step cannot establish signature verification. The collector neither verifies signatures nor enforces deployment policy. See the [offline example](https://github.com/absolutejs/compliance/blob/main/examples/release-evidence.mjs) for a complete fixture.
