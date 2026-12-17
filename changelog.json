@@ -6,6 +6,28 @@
 			"changes": [
 				{
 					"kind": "changed",
+					"summary": "Reorder inferred observation outcomes in generated declarations with identical members and behavior",
+					"symbols": [
+						"assessSoc2"
+					]
+				},
+				{
+					"kind": "added",
+					"summary": "Freeze redacted single-control samples and verify recipient-bound, expiring review histories and prior downloads",
+					"symbols": [
+						"freezeSample",
+						"reviewHistory",
+						"verifySample"
+					]
+				}
+			],
+			"date": "2026-12-17",
+			"version": "0.12.0"
+		},
+		{
+			"changes": [
+				{
+					"kind": "changed",
 					"summary": "Reorder inferred assessment status unions in generated declarations without changing their members or runtime behavior",
 					"symbols": [
 						"assessSoc2"

@@ -319,3 +319,11 @@ Import `reviewSource` and `SourceEvidence` from `@absolutejs/compliance/soc2`. P
 | governance | One obligation per vendor or workforce member and requirement, with expected version. Read current attestations and restricted acceptance references. | Remove training or expire a vendor acceptance. Risk acceptance stays visible and never changes the original expiry. |
 
 The synthetic examples in `tests/sources.test.ts` exercise each failure. The evaluator opens no network connections, grants no permissions and performs no remediation.
+
+### Restricted reviewer samples
+
+Use `freezeSample` with trusted scoped assessment input and a selected control, number of days ending at the assessment cutoff, open and overdue finding counts and an explicit list of accepted artifact SHA-256 values. Only approved records fully inside the selected window are eligible. Inspect the exact JSON before disclosure. Small counts and known hashes can still reveal information.
+
+Store the exact returned bytes in a private, append-only host history. Bind the configured recipient to the freeze event. Use `reviewHistory` on a complete sequence on every operation. Supply current server time and record an independently authorized approval of the exact digest before sharing. Each amendment references the previous digest and requires a new approval. Expiration is exclusive, no more than seven days after freezing. Revocation ends the thread. Structured requests and responses carry no free text.
+
+The host must authenticate and authorize every actor, serialize transitions, reject stale writes, protect the original log and prevent direct file access. Reviewers must never receive the raw event stream or the internal replay state. Serve only the current active sample after recording its authorized access. Use `verifySample` with an independently retained digest for older downloads. Digests are integrity checks, not signatures. Revocation cannot recall downloaded copies.
