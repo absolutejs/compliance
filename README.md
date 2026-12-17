@@ -186,6 +186,88 @@ A per-tenant override wins over the class default. GDPR-strict
 tenants riding a default-US-East platform get their own residency,
 retention, and erasure-exempt behavior without forking the policy.
 
+## SOC 2 evidence review
+
+Import `@absolutejs/compliance/soc2` on the server. This optional subpath
+provides original review prompts mapped to 61 criterion IDs across all five
+categories of the [2017 Trust Services Criteria with revised 2022 guidance](https://www.aicpa-cima.com/resources/download/2017-trust-services-criteria-with-revised-points-of-focus-2022).
+Confirm applicability, scope, commitments and control design with your CPA.
+The software organizes evidence. Only an independent examination can provide
+a SOC 2 opinion. No generated report or score represents an attestation.
+
+```ts
+import {
+  assessSoc2,
+  categories,
+  collectDaily,
+  exportSoc2,
+  reconcilePopulation,
+  reviewSubmission,
+  soc2EvidenceSource,
+  verifySoc2Digest,
+  type Collector,
+} from "@absolutejs/compliance/soc2";
+
+const scope = { system: "billing", environment: "production" };
+const checks: Collector[] = [
+  {
+    id: "training-v1",
+    criterion: "CC1.4",
+    title: "Required training",
+    guidance: "Reconcile the staff roster with completed training each day.",
+    run: async (signal) =>
+      reconcilePopulation(
+        await currentStaffIds(signal),
+        await trainedStaffIds(signal),
+      ),
+  },
+];
+const observations = await collectDaily(scope, checks, { timeoutMs: 5000 });
+// Persist these observations, then read the entire window for this scope.
+const input = {
+  ...scope,
+  categories,
+  days: 90,
+  asOf: Date.now(),
+  checks,
+  observations: await saveAndLoadHistory(scope, observations),
+  submissions: await readSubmissions(scope),
+};
+const assessment = assessSoc2(input);
+const source = soc2EvidenceSource(assessment); // for collectEvidence()
+const { json, sha256 } = exportSoc2(input);
+```
+
+### Host responsibilities
+
+- Run collection on a reliable schedule and store history by system, environment,
+  check ID and UTC day. Keep the check ID stable until the test changes. Keep
+  old definitions available for historical assessments. Use read-only collectors,
+  honor the abort signal and set provider timeouts. A failed, invalid, timed-out
+  or empty source is unavailable. No raw exception text enters the report.
+- Authenticate and authorize operators. Derive IDs from trusted sessions. Use
+  opaque IDs for people and evidence stored in a restricted repository.
+  Keep secrets, signed URLs and document contents out of references. Control
+  titles and guidance are trusted configuration. Keep even metadata private.
+- A submission records the inclusive first and last UTC dates covered by the
+  artifact, expressed as midnight epoch milliseconds. Record submission and
+  review instants in epoch milliseconds. Use `validateSubmission` before storage
+  and `reviewSubmission` under a transaction with a single immutable decision
+  per submission. Require independent actors, compare evidence digests with
+  the original files and document decisions. Rejections need an opaque reason
+  code. Correct a rejected submission with a new record. Keep both in history.
+- The review window includes the current UTC day. An accepted record contributes
+  only the days it covers. Pending records require review. A missing day or
+  source cannot produce full coverage. Historical exceptions and unavailability
+  persist for the window even after a successful retry. Documented means the
+  defined evidence requirements have coverage. It does not establish operating
+  effectiveness. Security is always included. Owners are suggested functions.
+- Pass `{start: assessment.start, end: assessment.asOf}` to the parent evidence
+  collector and inspect its errors. Archive both original records and the exact
+  JSON bytes under a retention policy. Store the SHA-256 digest independently or
+  sign it. `verifySoc2Digest(json, trustedDigest)` compares bytes, without
+  validating authorship, authenticity of a source, or truth of a submission.
+
 ## License
 
 BSL-1.1 with named carveout against hosted compliance / GRC SaaS
