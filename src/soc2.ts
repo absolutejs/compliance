@@ -514,3 +514,5 @@ export function populationCollector(
 export * from "./soc2Trace";
 
 export * from "./soc2Vault";
+
+export * from "./soc2Workflows";

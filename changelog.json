@@ -5,6 +5,28 @@
 		{
 			"changes": [
 				{
+					"kind": "changed",
+					"summary": "Reorder inferred assessment status unions in generated declarations without changing their members or runtime behavior",
+					"symbols": [
+						"assessSoc2"
+					]
+				},
+				{
+					"kind": "added",
+					"summary": "Reconcile scoped access, recovery, incident, processing, privacy and governance populations with traceable samples",
+					"symbols": [
+						"reviewSource",
+						"SourceEvidence",
+						"incidentStages"
+					]
+				}
+			],
+			"date": "2026-12-17",
+			"version": "0.11.0"
+		},
+		{
+			"changes": [
+				{
 					"kind": "added",
 					"summary": "Sign scoped evidence histories, restore exact records offline and reconcile collection windows and exception reviews",
 					"symbols": [
