@@ -188,6 +188,14 @@ retention, and erasure-exempt behavior without forking the policy.
 
 ## SOC 2 evidence review
 
+[Start with the verified sample, API reference, integration matrix, upgrade instructions, threat model and benchmark](https://github.com/absolutejs/compliance/blob/main/SOC2.md). The matching version of the guide ships as `SOC2.md` in the package.
+
+```sh
+npm install --save-exact @absolutejs/compliance@0.12.1
+node node_modules/@absolutejs/compliance/examples/starter.mjs
+node node_modules/@absolutejs/compliance/examples/benchmark.mjs
+```
+
 Import `@absolutejs/compliance/soc2` on the server. This optional subpath
 provides original review prompts mapped to 61 criterion IDs across all five
 categories of the [2017 Trust Services Criteria with revised 2022 guidance](https://www.aicpa-cima.com/resources/download/2017-trust-services-criteria-with-revised-points-of-focus-2022).

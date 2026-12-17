@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/compliance",
-  "version": "0.12.0",
+  "version": "0.12.1",
   "description": "Framework-agnostic compliance policy used by the hosted AbsoluteJS.ai platform: data classification, residency, retention, subject requests, erasure, and evidence bundles.",
   "repository": {
     "type": "git",
@@ -41,6 +41,8 @@
     "CHANGELOG.md",
     "LICENSE",
     "README.md",
+    "SOC2.md",
+    "examples/*.mjs",
     "changelog.json",
     "dist"
   ],
@@ -50,7 +52,8 @@
     "typecheck": "absolute typecheck",
     "format": "prettier --write \"./**/*.{ts,json,md}\"",
     "verify-package": "absolute-manifest verify-package",
-    "check:package": "bun run typecheck && bun run verify-package && bun run build && bun run test && absolute-changelog check",
+    "check:soc2": "node examples/starter.mjs && node examples/benchmark.mjs && bun --no-env-file examples/benchmark.mjs",
+    "check:package": "bun run typecheck && bun run verify-package && bun run build && bun run test && bun run check:soc2 && absolute-changelog check",
     "release": "bun run format && bun run check:package && bun publish",
     "prepublishOnly": "bun run check:package"
   },

@@ -5,6 +5,16 @@
 		{
 			"changes": [
 				{
+					"kind": "internal",
+					"summary": "Ship an offline SOC 2 starter, API and integration guide, threat model, upgrade procedure and reproducible benchmark"
+				}
+			],
+			"date": "2026-12-17",
+			"version": "0.12.1"
+		},
+		{
+			"changes": [
+				{
 					"kind": "changed",
 					"summary": "Reorder inferred observation outcomes in generated declarations with identical members and behavior",
 					"symbols": [
