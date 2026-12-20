@@ -1,0 +1,42 @@
+{
+  "algorithm": "Ed25519",
+  "trust": "Temporary local signing key. No CI trust granted.",
+  "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAwUCw0iwyt6o4xd4hm8ILRVO8CikMDbAoBKRThw8z/fQ=\n-----END PUBLIC KEY-----\n",
+  "signed": {
+    "commit": "519a0a083c3730dfc33d661959bc2c65fc7dddf4",
+    "tree": "a97c1d602000d7812086d9b3f261b7d06590cd14",
+    "repository": "https://github.com/absolutejs/compliance.git",
+    "platform": "linux",
+    "architecture": "x64",
+    "bun": "1.4.2",
+    "scope": "Local package checks and signed tarball. GitHub builds independently.",
+    "environment": {
+      "ABSOLUTE_BUILD_WORKERS": null,
+      "TELEMETRY_OFF": "1",
+      "BUN_RUNTIME_TRANSPILER_CACHE_PATH": null,
+      "ABSOLUTE_TEST_PUBLISHED_BROWSER": null,
+      "LINT_CONCURRENCY": null,
+      "NODE_OPTIONS": "--max-old-space-size=1380"
+    },
+    "artifact": "compliance.tgz",
+    "artifactSha256": "dc04752b940f24b32aaaa75b273d635eac8e518f9d160688b5c25491f872dfa6",
+    "logSha256": "56bb30d85bf564e031f27833491c58254c931c89ccbaa12bd8f641294fb365be",
+    "proof": {
+      "bun": "1.4.2",
+      "command": [
+        "bash",
+        "-c",
+        "set -eo pipefail\nbun install --frozen-lockfile\nbun run check:package\nbun pm pack --ignore-scripts --quiet --filename \"$W/compliance.tgz\"\nsha256sum \"$W/compliance.tgz\"\n(\nset -eu\npass=$(openssl rand -hex 16)\ndb=$(docker run -d --rm --memory 230m --cpus 0.7 -p 127.0.0.1::5432 -e POSTGRES_PASSWORD=\"$pass\" postgres:17-alpine)\ntrap 'docker stop \"$db\" >/dev/null' EXIT\nport=$(docker port \"$db\" 5432/tcp|cut -d: -f2)\nfor i in {1..25};do if docker exec \"$db\" pg_isready -h 127.0.0.1 -U postgres >/dev/null;then break;fi;sleep 1;done\nexport COMPLIANCE_TEST_DATABASE_URL=\"postgresql://postgres:$pass@127.0.0.1:$port/postgres\"\nbun test tests/safety.test.ts\n)\ncd ../doctor;export COMPLIANCE_SPEC=file:$W/compliance.tgz; bun tests/compliance-consumer.mjs;ABSOLUTE_SPEC=0.20.0-beta.564 bun tests/compliance-consumer.mjs"
+      ],
+      "contractVersion": 1,
+      "createdAt": "2026-12-20T00:29:36.244Z",
+      "sourceTree": "a97c1d602000d7812086d9b3f261b7d06590cd14",
+      "attestation": {
+        "algorithm": "ed25519",
+        "keyId": "0c63c394f7f8cf52b679605a2a06b953f00ab870462e38b6e7c69938da0cc8d0",
+        "signature": "bQkpAGN/OaIj0w3l3g25gw0mGI6i2i80IgGBxXUAHc/oIheV9r1TFQE9d79sgdoLHvDO0mMfAd7QrHSDFjtaBg=="
+      }
+    }
+  },
+  "signatureOfCompactJson": "VPvv6EGYvb9uNO6N/OoanskQxe62JEhQ4vv7Da6ZO73x3VVvUuZmmpJXj0pKjndRzwOT7O8HTt2UJU87FHAnDw=="
+}
