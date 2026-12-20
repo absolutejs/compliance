@@ -126,10 +126,40 @@ export type CompliancePolicy = {
   >;
 };
 
+function validName(value: unknown) {
+  if (typeof value !== "string" || !value.trim())
+    throw Error("compliance: nonempty identifier required");
+}
+function unique(names: string[]) {
+  const used = new Set<string>();
+  for (const name of names) {
+    validName(name);
+    if (used.has(name)) throw Error("compliance: duplicate registration");
+    used.add(name);
+  }
+}
+function settings(cls: Partial<Classification>) {
+  if (!cls || typeof cls !== "object" || Array.isArray(cls))
+    throw Error("compliance: invalid policy");
+  if (
+    Object.hasOwn(cls, "retentionMs") &&
+    cls.retentionMs !== Infinity &&
+    (!Number.isSafeInteger(cls.retentionMs) || cls.retentionMs! < 0)
+  )
+    throw Error("compliance: invalid retentionMs");
+  if (
+    Object.hasOwn(cls, "erasureExempt") &&
+    typeof cls.erasureExempt !== "boolean"
+  )
+    throw Error("compliance: invalid erasure exemption");
+  if (Object.hasOwn(cls, "residency")) validName(cls.residency);
+}
 export const createCompliancePolicy = (
   policy: CompliancePolicy,
 ): CompliancePolicy => {
   for (const [id, cls] of Object.entries(policy.classifications)) {
+    validName(id);
+    settings(cls);
     if (cls.id !== id) {
       throw new Error(
         `compliance: classification key '${id}' must match its id '${cls.id}'`,
@@ -144,6 +174,22 @@ export const createCompliancePolicy = (
       );
     }
   }
+  for (const [tenant, overrides] of Object.entries(
+    policy.tenantOverrides ?? {},
+  )) {
+    validName(tenant);
+    for (const [id, change] of Object.entries(overrides)) {
+      if (
+        !Object.hasOwn(policy.classifications, id) ||
+        !change ||
+        Object.keys(change).some(
+          (k) => !["retentionMs", "residency", "erasureExempt"].includes(k),
+        )
+      )
+        throw Error("compliance: invalid tenant override");
+      settings(change);
+    }
+  }
   return policy;
 };
 
@@ -153,10 +199,18 @@ export const resolveClassification = (
   classId: string,
   tenant?: string,
 ): Classification | undefined => {
+  if (!Object.hasOwn(policy.classifications, classId)) return undefined;
   const base = policy.classifications[classId];
   if (base === undefined) return undefined;
   if (tenant === undefined) return base;
-  const override = policy.tenantOverrides?.[tenant]?.[classId];
+  const overrides = policy.tenantOverrides;
+  if (
+    !overrides ||
+    !Object.hasOwn(overrides, tenant) ||
+    !Object.hasOwn(overrides[tenant]!, classId)
+  )
+    return base;
+  const override = overrides[tenant]![classId];
   if (override === undefined) return base;
   return { ...base, ...override };
 };
@@ -241,7 +295,7 @@ export const createResidencyGuard = (
 export type ExpiredRecord = {
   /** Stable id the deleter can use to remove this record. */
   id: string;
-  /** Optional `Date.now()` timestamp the scanner used for the cutoff. */
+  /** Required for execution. `Date.now()` timestamp the scanner used for the cutoff. */
   createdAt?: number;
   /** Optional tenant scope for audit + per-tenant retention sweeps. */
   tenant?: string;
@@ -300,7 +354,7 @@ export type RunRetentionInput = {
   batchSize?: number;
   /** Override `Date.now()` for tests. */
   now?: () => number;
-  /** Optional dry-run — scan + count but never call deleters. */
+  /** Defaults to preview. Only explicit false enables deletion. */
   dryRun?: boolean;
   /** Per-error hook. */
   onError?: (e: { classification: string; error: Error }) => void;
@@ -311,16 +365,52 @@ export const runRetention = async (
 ): Promise<RetentionReport> => {
   const now = input.now ?? Date.now;
   const startedAt = now();
-  const batchSize = input.batchSize ?? 500;
-  const byClassification: RetentionReport["byClassification"] = {};
+  const batchSize = input.batchSize === undefined ? 500 : input.batchSize;
+  if (!Number.isSafeInteger(batchSize) || batchSize < 1)
+    throw Error("compliance: invalid batchSize");
+  const execute = input.dryRun === false;
+  const tenant = input.tenant;
+  if (tenant !== undefined) validName(tenant);
+  const policy = createCompliancePolicy(structuredClone(input.policy));
+  const scanners = input.scanners.map((scanner) => ({
+    ...scanner,
+    scan: scanner.scan.bind(scanner),
+  }));
+  unique(scanners.map((s) => s.classification));
+
+  const byClassification: RetentionReport["byClassification"] =
+    Object.create(null);
   const errors: RetentionReport["errors"] = [];
 
-  for (const scanner of input.scanners) {
-    const cls = resolveClassification(
-      input.policy,
-      scanner.classification,
-      input.tenant,
-    );
+  for (const scanner of scanners) {
+    const id = scanner.classification;
+    const resolved = resolveClassification(policy, id, tenant);
+    if (!resolved)
+      errors.push({
+        classification: id,
+        error: Error("compliance: no classification in policy"),
+      });
+    else if (
+      execute &&
+      resolved.retentionMs !== Infinity &&
+      (!Object.hasOwn(input.deleters, id) ||
+        typeof input.deleters[id] !== "function")
+    )
+      errors.push({
+        classification: id,
+        error: Error("compliance: no deleter for classification"),
+      });
+  }
+  if (errors.length)
+    return {
+      startedAt,
+      endedAt: startedAt,
+      durationMs: 0,
+      byClassification,
+      errors,
+    };
+  for (const scanner of scanners) {
+    const cls = resolveClassification(policy, scanner.classification, tenant);
     if (cls === undefined) {
       errors.push({
         classification: scanner.classification,
@@ -340,7 +430,7 @@ export const runRetention = async (
 
     const flush = async (): Promise<void> => {
       if (batch.length === 0) return;
-      if (input.dryRun) {
+      if (!execute) {
         batch.length = 0;
         return;
       }
@@ -352,8 +442,14 @@ export const runRetention = async (
       }
       const result = await deleter([...batch], {
         classification: scanner.classification,
-        ...(input.tenant !== undefined ? { tenant: input.tenant } : {}),
+        ...(tenant !== undefined ? { tenant: tenant } : {}),
       });
+      if (
+        !Number.isSafeInteger(result.deleted) ||
+        result.deleted < 0 ||
+        result.deleted > batch.length
+      )
+        throw Error("compliance: invalid deletion count");
       stats.deleted += result.deleted;
       batch.length = 0;
     };
@@ -361,13 +457,25 @@ export const runRetention = async (
     try {
       if (cls.retentionMs !== Infinity) {
         for await (const record of scanner.scan({
-          classification: cls,
+          classification: structuredClone(cls),
           cutoff,
           now: classStartedAt,
-          ...(input.tenant !== undefined ? { tenant: input.tenant } : {}),
+          ...(tenant !== undefined ? { tenant: tenant } : {}),
         })) {
+          validName(record.id);
+          if (record.tenant !== tenant)
+            throw Error("compliance: scanner tenant mismatch");
+          if (execute || record.createdAt !== undefined) {
+            if (
+              !Number.isSafeInteger(classStartedAt) ||
+              !Number.isSafeInteger(record.createdAt) ||
+              record.createdAt! < 0 ||
+              record.createdAt! >= cutoff
+            )
+              throw Error("compliance: missing or unexpired record timestamp");
+          }
           stats.scanned += 1;
-          batch.push(record);
+          batch.push(structuredClone(record));
           if (batch.length >= batchSize) await flush();
         }
         await flush();
@@ -385,17 +493,19 @@ export const runRetention = async (
       scanned: stats.scanned,
     };
 
-    if (input.audit !== undefined && !input.dryRun) {
+    if (input.audit !== undefined && execute) {
       try {
         await input.audit.append({
-          kind: "compliance.retention.swept",
+          kind: errors.some((e) => e.classification === scanner.classification)
+            ? "compliance.retention.failed"
+            : "compliance.retention.swept",
           metadata: {
             classification: scanner.classification,
             deleted: stats.deleted,
             scanned: stats.scanned,
-            ...(input.tenant !== undefined ? { tenant: input.tenant } : {}),
+            ...(tenant !== undefined ? { tenant: tenant } : {}),
           },
-          ...(input.tenant !== undefined ? { actor: input.tenant } : {}),
+          ...(tenant !== undefined ? { actor: tenant } : {}),
         });
       } catch (e) {
         const error = e instanceof Error ? e : new Error(String(e));
@@ -552,14 +662,29 @@ export const runErasure = async (input: {
 }): Promise<ErasureReport> => {
   const now = input.now ?? Date.now;
   const startedAt = now();
-  const byEraser: ErasureReport["byEraser"] = {};
+  const byEraser: ErasureReport["byEraser"] = Object.create(null);
   const errors: ErasureReport["errors"] = [];
 
-  for (const eraser of input.erasers) {
+  const execute = input.dryRun === false;
+  const policy = createCompliancePolicy(structuredClone(input.policy));
+  const subject = Object.freeze({ ...input.subject });
+  validName(subject.subjectId);
+  if (subject.tenant !== undefined) validName(subject.tenant);
+  const erasers = input.erasers.map((e) => ({
+    classification: e.classification,
+    name: e.name,
+    erase: e.erase?.bind(e),
+    anonymize: e.anonymize?.bind(e),
+  }));
+  unique(erasers.map((e) => e.name));
+  for (const e of erasers)
+    if (!resolveClassification(policy, e.classification, subject.tenant))
+      throw Error("compliance: unknown erasure classification");
+  for (const eraser of erasers) {
     const cls = resolveClassification(
-      input.policy,
+      policy,
       eraser.classification,
-      input.subject.tenant,
+      subject.tenant,
     );
     const start = now();
     const exempt = cls?.erasureExempt === true;
@@ -574,12 +699,12 @@ export const runErasure = async (input: {
     let deleted = 0;
     let anonymized = 0;
     try {
-      if (!input.dryRun) {
+      if (execute) {
         if (mode === "erase" && eraser.erase !== undefined) {
-          const result = await eraser.erase(input.subject);
+          const result = await eraser.erase(subject);
           deleted = result.deleted;
         } else if (mode === "anonymize" && eraser.anonymize !== undefined) {
-          const result = await eraser.anonymize(input.subject);
+          const result = await eraser.anonymize(subject);
           anonymized = result.anonymized;
         }
       }
@@ -598,20 +723,18 @@ export const runErasure = async (input: {
     };
   }
 
-  if (input.audit !== undefined && !input.dryRun) {
+  if (input.audit !== undefined && execute) {
     try {
       await input.audit.append({
-        kind: "compliance.subject.erased",
+        kind: errors.length
+          ? "compliance.subject.erasure-failed"
+          : "compliance.subject.erased",
         metadata: {
           byEraser,
-          ...(input.subject.tenant !== undefined
-            ? { tenant: input.subject.tenant }
-            : {}),
+          ...(subject.tenant !== undefined ? { tenant: subject.tenant } : {}),
         },
-        target: input.subject.subjectId,
-        ...(input.subject.tenant !== undefined
-          ? { actor: input.subject.tenant }
-          : {}),
+        target: subject.subjectId,
+        ...(subject.tenant !== undefined ? { actor: subject.tenant } : {}),
       });
     } catch (e) {
       const error = e instanceof Error ? e : new Error(String(e));
@@ -627,7 +750,7 @@ export const runErasure = async (input: {
     endedAt,
     errors,
     startedAt,
-    subject: input.subject,
+    subject: subject,
   };
 };
 
@@ -665,12 +788,25 @@ export const collectEvidence = async (input: {
   onError?: (e: { source: string; error: Error }) => void;
 }): Promise<EvidenceBundle> => {
   const now = input.now ?? Date.now;
-  const bySource: EvidenceBundle["bySource"] = {};
+  const period = Object.freeze({ ...input.period });
+  if (
+    !Number.isSafeInteger(period.start) ||
+    period.start < 0 ||
+    !Number.isSafeInteger(period.end) ||
+    period.end <= period.start ||
+    period.end > now()
+  )
+    throw Error("compliance: invalid evidence period");
+  unique(input.sources.map((s) => s.name));
+  const bySource: EvidenceBundle["bySource"] = Object.create(null);
   const errors: EvidenceBundle["errors"] = [];
 
   for (const source of input.sources) {
     try {
-      bySource[source.name] = await source.collect(input.period, input.policy);
+      bySource[source.name] = await source.collect(
+        period,
+        structuredClone(input.policy),
+      );
     } catch (e) {
       const error = e instanceof Error ? e : new Error(String(e));
       errors.push({ source: source.name, error });
@@ -682,7 +818,7 @@ export const collectEvidence = async (input: {
     bySource,
     errors,
     generatedAt: now(),
-    period: input.period,
+    period,
     policy: input.policy,
   };
 };
@@ -709,7 +845,15 @@ export const auditEvidenceSource = (
         ? { kindPrefix: options.kindPrefix }
         : {}),
     })) {
-      events.push(event);
+      if (
+        !Number.isSafeInteger(event.at) ||
+        event.at! < period.start ||
+        event.at! >= period.end ||
+        typeof event.kind !== "string" ||
+        !event.kind.startsWith(options.kindPrefix ?? "")
+      )
+        throw Error("compliance: audit reader returned out-of-scope evidence");
+      events.push(structuredClone(event));
     }
     return events;
   },

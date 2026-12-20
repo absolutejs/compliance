@@ -319,3 +319,50 @@ test("a retired archive keeps a signed tombstone. A wrong signer never commits",
   ).rejects.toThrow();
   expect(writes).toBe(0);
 });
+
+import {
+  exportSoc2,
+  reviewSoc2Evidence,
+  type AssessmentInput,
+} from "../src/soc2";
+test("signed readiness checks bind exact report, freshness, scope and independent head without disclosing identifiers", async () => {
+  const { append, read, trust } = fixture();
+  const assessment: AssessmentInput = {
+    system: scope.system,
+    environment: scope.environment,
+    days: 1,
+    asOf: 8,
+    categories: ["Security"],
+    checks: [],
+    observations: [],
+    submissions: [],
+  };
+  await append({ ...capture, body: Buffer.from(exportSoc2(assessment).json) });
+  const args = {
+    assessment,
+    trust,
+    snapshot: read(),
+    recordId: "report",
+    now: 10,
+    maxAgeMs: 2,
+  };
+  const result = reviewSoc2Evidence(args);
+  expect(result.state).toBe("gaps");
+  expect(JSON.stringify(result)).not.toContain(scope.system);
+  expect(reviewSoc2Evidence({ ...args, now: 11 }).state).toBe("stale");
+  for (const diff of [
+    { now: 7 },
+    { maxAgeMs: 0 },
+    { trust: { ...trust, head: null } },
+    { assessment: { ...assessment, system: "other" } },
+    {
+      assessment: {
+        ...assessment,
+        categories: ["Security", "Availability"] as const,
+      },
+    },
+    { snapshot: { ...read(), files: [] } },
+  ]) {
+    expect(() => reviewSoc2Evidence({ ...args, ...diff })).toThrow();
+  }
+});

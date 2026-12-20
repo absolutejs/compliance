@@ -159,6 +159,7 @@ export const manifest = defineManifest<CompliancePolicy, ComplianceRuntime>()({
         if (runtime.erasers.length === 0)
           return "no erasers registered — wire subjectErasers first";
         const report = await runErasure({
+          dryRun: false,
           erasers: runtime.erasers,
           policy: runtime.policy,
           subject: { subjectId, tenant },

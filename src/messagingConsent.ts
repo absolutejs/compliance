@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import type {
   DispatchPolicy,
   DispatchPolicyDecision,
@@ -54,6 +55,64 @@ export type MessagingConsentStore = {
   }) => Promise<number>;
 };
 
+function text(value: unknown) {
+  if (typeof value !== "string" || !value.trim())
+    throw new TypeError("compliance: nonempty consent identifier required");
+}
+function validateFilter(
+  input: { tenant?: string; recipient?: string; before?: number },
+  purge = false,
+) {
+  if (input.tenant !== undefined) text(input.tenant);
+  if (!purge || input.recipient !== undefined) text(input.recipient);
+  if (purge && (!Number.isSafeInteger(input.before) || input.before! < 0))
+    throw new TypeError("compliance: invalid purge cutoff");
+}
+function validateScope(scope: MessagingConsentScope) {
+  validateFilter(scope);
+  text(scope.programId);
+  text(scope.purpose);
+  if (!["mms", "rcs", "sms", "whatsapp"].includes(scope.transport))
+    throw new TypeError("compliance: invalid transport");
+}
+function validateRecord(record: MessagingConsentRecord) {
+  validateScope(record);
+  text(record.id);
+  text(record.evidence.source);
+  if (
+    !["granted", "revoked"].includes(record.status) ||
+    !Number.isSafeInteger(record.evidence.at) ||
+    record.evidence.at < 0
+  )
+    throw new TypeError("compliance: invalid consent record");
+  if (
+    !isDeepStrictEqual(
+      record.evidence,
+      JSON.parse(JSON.stringify(record.evidence)),
+    )
+  )
+    throw new TypeError("compliance: evidence must round trip as JSON");
+}
+function order(a: MessagingConsentRecord, b: MessagingConsentRecord) {
+  return (
+    b.evidence.at - a.evidence.at ||
+    Number(b.status === "revoked") - Number(a.status === "revoked") ||
+    Buffer.compare(Buffer.from(b.id), Buffer.from(a.id))
+  );
+}
+function replay(
+  previous: MessagingConsentRecord | undefined,
+  record: MessagingConsentRecord,
+): false {
+  if (
+    !previous ||
+    scopeKey(previous) !== scopeKey(record) ||
+    previous.status !== record.status ||
+    !isDeepStrictEqual(previous.evidence, record.evidence)
+  )
+    throw Error("compliance: conflicting consent event ID");
+  return false;
+}
 const scopeKey = (scope: MessagingConsentScope) =>
   JSON.stringify([
     scope.tenant ?? null,
@@ -65,46 +124,57 @@ const scopeKey = (scope: MessagingConsentScope) =>
 
 export const createMemoryMessagingConsentStore = (): MessagingConsentStore => {
   const records = new Map<string, MessagingConsentRecord[]>();
-  const ids = new Set<string>();
+  const ids = new Map<string, MessagingConsentRecord>();
   return {
     append: async (record) => {
-      if (ids.has(record.id)) return false;
+      validateRecord(record);
+      if (ids.has(record.id)) return replay(ids.get(record.id), record);
       const key = scopeKey(record);
-      records.set(key, [...(records.get(key) ?? []), structuredClone(record)]);
-      ids.add(record.id);
+      const entry = structuredClone(record);
+      const list = records.get(key) ?? [];
+      list.push(entry);
+      list.sort(order);
+      records.set(key, list);
+      ids.set(record.id, entry);
       return true;
     },
     durability: "memory",
-    exportRecipient: async (input) =>
-      [...records.values()]
+    exportRecipient: async (input) => {
+      validateFilter(input);
+      return [...records.values()]
         .flat()
         .filter(
           (record) =>
             record.recipient === input.recipient &&
-            (input.tenant === undefined || record.tenant === input.tenant),
+            record.tenant === input.tenant,
         )
-        .sort((left, right) => right.evidence.at - left.evidence.at)
-        .map((record) => structuredClone(record)),
-    history: async (scope) =>
-      [...(records.get(scopeKey(scope)) ?? [])]
-        .reverse()
-        .map((record) => structuredClone(record)),
+        .sort(order)
+        .map((record) => structuredClone(record));
+    },
+    history: async (scope) => {
+      validateScope(scope);
+      return [...(records.get(scopeKey(scope)) ?? [])].map((record) =>
+        structuredClone(record),
+      );
+    },
     latest: async (scope) => {
+      validateScope(scope);
       const history = records.get(scopeKey(scope));
-      const record = history?.at(-1);
+      const record = history?.at(0);
       return record === undefined ? undefined : structuredClone(record);
     },
     purge: async (input) => {
+      validateFilter(input, true);
       let purged = 0;
       for (const [key, history] of records) {
         const scoped = history.filter(
           (record) =>
             (input.recipient === undefined ||
               record.recipient === input.recipient) &&
-            (input.tenant === undefined || record.tenant === input.tenant),
+            record.tenant === input.tenant,
         );
         if (scoped.length === 0) continue;
-        const currentId = history.at(-1)?.id;
+        const currentId = history.at(0)?.id;
         const kept = history.filter((record) => {
           const preserveCurrent =
             input.preserveCurrent !== false && record.id === currentId;
@@ -154,7 +224,9 @@ CREATE INDEX IF NOT EXISTS absolute_messaging_consent_recipient_idx
 `;
 
 const fromRow = (row: Record<string, unknown>): MessagingConsentRecord => ({
-  evidence: row.evidence as MessagingConsentEvidence,
+  evidence: (typeof row.evidence === "string"
+    ? JSON.parse(row.evidence)
+    : row.evidence) as MessagingConsentEvidence,
   id: String(row.id),
   programId: String(row.program_id),
   purpose: String(row.purpose),
@@ -174,20 +246,25 @@ export const createPostgresMessagingConsentStore = (
     FROM absolute_messaging_consent_v2
     WHERE tenant IS NOT DISTINCT FROM $1 AND program_id = $2 AND purpose = $3
       AND transport = $4 AND recipient = $5
-    ORDER BY recorded_at_ms DESC, id DESC`;
-  const values = (scope: MessagingConsentScope) => [
-    scope.tenant ?? null,
-    scope.programId,
-    scope.purpose,
-    scope.transport,
-    scope.recipient,
-  ];
+    ORDER BY recorded_at_ms DESC, (status='revoked') DESC, id COLLATE "C" DESC`;
+  const values = (scope: MessagingConsentScope) => {
+    validateScope(scope);
+    return [
+      scope.tenant ?? null,
+      scope.programId,
+      scope.purpose,
+      scope.transport,
+      scope.recipient,
+    ];
+  };
   return {
     append: async (record) => {
+      validateRecord(record);
+      record = structuredClone(record);
       const result = await client.query(
         `INSERT INTO absolute_messaging_consent_v2
           (id, tenant, program_id, purpose, transport, recipient, status, evidence, recorded_at_ms)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8::text::jsonb, $9)
          ON CONFLICT (id) DO NOTHING
          RETURNING id`,
         [
@@ -202,15 +279,21 @@ export const createPostgresMessagingConsentStore = (
           record.evidence.at,
         ],
       );
-      return result.rows.length === 1;
+      if (result.rows.length === 1) return true;
+      const { rows } = await client.query(
+        "SELECT * FROM absolute_messaging_consent_v2 WHERE id=$1",
+        [record.id],
+      );
+      return replay(rows[0] ? fromRow(rows[0]) : undefined, record);
     },
     durability: "durable",
     exportRecipient: async (input) => {
+      validateFilter(input);
       const result = await client.query(
         `SELECT id, tenant, program_id, purpose, transport, recipient, status, evidence
          FROM absolute_messaging_consent_v2
-         WHERE recipient = $1 AND ($2::text IS NULL OR tenant = $2)
-         ORDER BY recorded_at_ms DESC, id DESC`,
+         WHERE recipient = $1 AND tenant IS NOT DISTINCT FROM $2
+         ORDER BY recorded_at_ms DESC, (status='revoked') DESC, id COLLATE "C" DESC`,
         [input.recipient, input.tenant ?? null],
       );
       return result.rows.map(fromRow);
@@ -224,16 +307,17 @@ export const createPostgresMessagingConsentStore = (
       return result.rows[0] === undefined ? undefined : fromRow(result.rows[0]);
     },
     purge: async (input) => {
+      validateFilter(input, true);
       const result = await client.query(
         `WITH ranked AS (
            SELECT id,
              row_number() OVER (
                PARTITION BY tenant, program_id, purpose, transport, recipient
-               ORDER BY recorded_at_ms DESC, id DESC
+               ORDER BY recorded_at_ms DESC, (status='revoked') DESC, id COLLATE "C" DESC
              ) AS scope_rank
            FROM absolute_messaging_consent_v2
            WHERE ($2::text IS NULL OR recipient = $2)
-             AND ($3::text IS NULL OR tenant = $3)
+             AND tenant IS NOT DISTINCT FROM $3
          ), deleted AS (
            DELETE FROM absolute_messaging_consent_v2 AS consent
            USING ranked
@@ -286,32 +370,13 @@ export const createMessagingConsentLedger = (input: {
     scope: MessagingConsentScope,
     evidence: MessagingConsentEvidence,
   ) => {
-    if (!Number.isFinite(evidence.at) || evidence.at < 0) {
-      throw new TypeError(
-        "compliance: consent evidence at must be a timestamp",
-      );
-    }
-    for (const [name, value] of Object.entries({
-      recipient: scope.recipient,
-      programId: scope.programId,
-      purpose: scope.purpose,
-      source: evidence.source,
-    })) {
-      if (value.trim().length === 0) {
-        throw new TypeError(`compliance: consent ${name} must not be empty`);
-      }
-    }
-    if (
-      !(["mms", "rcs", "sms", "whatsapp"] as const).includes(scope.transport)
-    ) {
-      throw new TypeError("compliance: consent transport is unsupported");
-    }
     const result: MessagingConsentRecord = {
       ...scope,
       evidence: structuredClone(evidence),
       id: evidence.idempotencyKey ?? input.id?.() ?? crypto.randomUUID(),
       status,
     };
+    validateRecord(result);
     const inserted = await input.store.append(result);
     if (inserted)
       await input.audit?.append({
@@ -330,9 +395,13 @@ export const createMessagingConsentLedger = (input: {
   };
   return {
     decision: async (scope) => {
+      validateScope(scope);
       const latest = await input.store.latest(scope);
       if (latest === undefined)
         return { allowed: false, code: "missing-consent" };
+      validateRecord(latest);
+      if (scopeKey(latest) !== scopeKey(scope))
+        throw Error("compliance: invalid consent scope");
       return latest.status === "granted"
         ? { allowed: true, record: latest }
         : { allowed: false, code: "revoked", record: latest };

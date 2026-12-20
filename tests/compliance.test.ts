@@ -154,9 +154,12 @@ describe("messaging consent", () => {
     await ledger.grant(scope, { at: 100, source: "signup-form" });
     await ledger.revoke(scope, { at: 200, source: "twilio-stop" });
     expect(
-      await store.exportRecipient({ recipient: scope.recipient }),
+      await store.exportRecipient({
+        tenant: scope.tenant,
+        recipient: scope.recipient,
+      }),
     ).toHaveLength(2);
-    expect(await store.purge({ before: 300 })).toBe(1);
+    expect(await store.purge({ tenant: scope.tenant, before: 300 })).toBe(1);
     expect(await ledger.decision(scope)).toMatchObject({
       allowed: false,
       code: "revoked",
@@ -369,7 +372,7 @@ describe("runRetention", () => {
   ): RetentionScanner => ({
     classification,
     scan: async function* () {
-      for (const r of records) yield r;
+      for (const r of records) yield { createdAt: 1, ...r };
     },
   });
 
@@ -377,6 +380,7 @@ describe("runRetention", () => {
     const deleted: ExpiredRecord[][] = [];
     const records = Array.from({ length: 1200 }, (_, i) => ({ id: `r-${i}` }));
     const report = await runRetention({
+      dryRun: false,
       batchSize: 500,
       deleters: {
         operational: (batch) => {
@@ -396,6 +400,7 @@ describe("runRetention", () => {
   test("Infinity retention skips the scanner entirely", async () => {
     const scanned: number[] = [];
     const report = await runRetention({
+      dryRun: false,
       deleters: {
         "audit-log": () => ({ deleted: 0 }),
       },
@@ -416,6 +421,7 @@ describe("runRetention", () => {
 
   test("unknown classification ends up in errors, not throws", async () => {
     const report = await runRetention({
+      dryRun: false,
       deleters: {},
       policy,
       scanners: [makeScanner("mystery", [{ id: "1" }])],
@@ -426,6 +432,7 @@ describe("runRetention", () => {
 
   test("missing deleter for a discovered class surfaces as an error", async () => {
     const report = await runRetention({
+      dryRun: false,
       deleters: {}, // <-- missing
       policy,
       scanners: [makeScanner("pii", [{ id: "1" }])],
@@ -435,6 +442,7 @@ describe("runRetention", () => {
 
   test("scanner failure is isolated to that classification", async () => {
     const report = await runRetention({
+      dryRun: false,
       deleters: {
         operational: () => ({ deleted: 1 }),
         pii: () => ({ deleted: 1 }),
@@ -474,6 +482,7 @@ describe("runRetention", () => {
   test("audit broker receives a sweep event per classification", async () => {
     const { audit, events } = makeAudit();
     await runRetention({
+      dryRun: false,
       audit,
       deleters: {
         operational: (b) => ({ deleted: b.length }),
@@ -504,6 +513,7 @@ describe("runRetention", () => {
     });
     const seenCutoffs: number[] = [];
     await runRetention({
+      dryRun: false,
       deleters: { pii: () => ({ deleted: 0 }) },
       now: () => 5_000_000_000,
       policy: overridden,
@@ -621,6 +631,7 @@ describe("runErasure", () => {
       },
     ];
     const report = await runErasure({
+      dryRun: false,
       erasers,
       policy,
       subject: { subjectId: "u-1" },
@@ -639,6 +650,7 @@ describe("runErasure", () => {
       },
     ];
     const report = await runErasure({
+      dryRun: false,
       erasers,
       policy,
       subject: { subjectId: "u-1" },
@@ -650,6 +662,7 @@ describe("runErasure", () => {
 
   test("exempt class with no anonymize → skipped", async () => {
     const report = await runErasure({
+      dryRun: false,
       erasers: [
         {
           classification: "audit-log",
@@ -666,6 +679,7 @@ describe("runErasure", () => {
   test("audit event records the erasure with subject + mode breakdown", async () => {
     const { audit, events } = makeAudit();
     await runErasure({
+      dryRun: false,
       audit,
       erasers: [
         {
@@ -684,6 +698,7 @@ describe("runErasure", () => {
 
   test("eraser throwing → captured in errors, others continue", async () => {
     const report = await runErasure({
+      dryRun: false,
       erasers: [
         {
           classification: "pii",
@@ -749,12 +764,14 @@ describe("runErasure", () => {
       },
     ];
     const reportA = await runErasure({
+      dryRun: false,
       erasers,
       policy: overridden,
       subject: { subjectId: "u", tenant: "normal" },
     });
     expect(reportA.byEraser.audit?.mode).toBe("anonymize");
     const reportB = await runErasure({
+      dryRun: false,
       erasers,
       policy: overridden,
       subject: { subjectId: "u", tenant: "no-exempt-tenant" },

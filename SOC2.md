@@ -107,3 +107,7 @@ Keep a restricted copy for each service. The package release does not cover any 
 | Examination sponsor | Independent firm's agreed scope, period or point in time, deliverables and open requests |
 
 Keep supplier evidence, incidents, release decisions, reviews and archive trust roots separate for each organization. Never combine pilot records into a hosted-service operating history.
+
+## Signed readiness review in 0.13
+
+Call `reviewSoc2Evidence` on the server with the original assessment input, an archive snapshot, a record ID, the host's trusted scope, keys and independent checkpoint in `trust`, the current time in `now` and a positive `maxAgeMs`. Capture the exact bytes of `exportSoc2(input).json` at cutoff `input.asOf`. A different report, incorrect scope, invalid archive or future cutoff throws. Treat exceptions as blocked. The result contains only control counts, age and a state of `documented`, `gaps` or `stale`. Verify collection coverage separately using `reconcileCollections` and your independently scheduled windows. Only the host can confirm that every required source and control was included.

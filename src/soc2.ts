@@ -518,3 +518,50 @@ export * from "./soc2Vault";
 export * from "./soc2Workflows";
 
 export * from "./soc2Workspace";
+
+import {
+  restoreEvidence,
+  type EvidenceSnapshot,
+  type ArchiveTrust,
+} from "./soc2Vault";
+/** Recompute the report against independently trusted scope and archive head.
+ * Return only aggregate results suitable for diagnostics. */
+export function reviewSoc2Evidence(input: {
+  assessment: AssessmentInput;
+  trust: ArchiveTrust;
+  snapshot: EvidenceSnapshot;
+  recordId: string;
+  now: number;
+  maxAgeMs: number;
+}) {
+  const { assessment, trust, snapshot, recordId, now, maxAgeMs } = input;
+  requireValid(
+    validTime(now) && Number.isSafeInteger(maxAgeMs) && maxAgeMs > 0,
+    "freshness policy",
+  );
+  requireValid(
+    trust.head &&
+      assessment.system === trust.scope.system &&
+      assessment.environment === trust.scope.environment,
+    "archive scope",
+  );
+  const stored = restoreEvidence(snapshot, trust, recordId);
+  const report = assessSoc2(assessment);
+  requireValid(
+    stored.cutoff === report.asOf &&
+      report.asOf <= now &&
+      Buffer.from(stored.bytes).equals(
+        Buffer.from(JSON.stringify(report, null, 2) + "\n"),
+      ),
+    "archive report",
+  );
+  const ageMs = now - report.asOf;
+  const state =
+    ageMs > maxAgeMs
+      ? "stale"
+      : report.controls.length > 0 &&
+          report.counts.documented === report.controls.length
+        ? "documented"
+        : "gaps";
+  return { state, ageMs, counts: report.counts } as const;
+}

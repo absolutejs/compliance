@@ -5,6 +5,70 @@
 		{
 			"changes": [
 				{
+					"kind": "added",
+					"summary": "Check signed evidence scope, report bytes, freshness and readiness",
+					"symbols": [
+						"reviewSoc2Evidence"
+					]
+				},
+				{
+					"kind": "breaking",
+					"migration": {
+						"instruction": "Register each classification and pass dryRun false after approval.",
+						"manual": true
+					},
+					"summary": "Default to preview and reject unknown erasure classifications before execution",
+					"symbols": [
+						"runErasure"
+					]
+				},
+				{
+					"kind": "changed",
+					"summary": "Include signed SOC 2 readiness review alongside assessment and normalize inferred declaration order",
+					"symbols": [
+						"assessSoc2"
+					]
+				},
+				{
+					"kind": "added",
+					"summary": "Inspect Compliance and SOC 2 calls with both Doctor entry points"
+				},
+				{
+					"kind": "breaking",
+					"migration": {
+						"instruction": "Preview first. Pass dryRun false only after approval. Supply createdAt and exact tenant on each scanned row.",
+						"manual": true
+					},
+					"summary": "Make deletion opt-in and validate tenant policy and row expiration before deletion",
+					"symbols": [
+						"runRetention"
+					]
+				},
+				{
+					"kind": "breaking",
+					"migration": {
+						"instruction": "Supply exact tenant scope, use globally unique immutable event IDs and migrate custom stores to the new ordering.",
+						"manual": true
+					},
+					"summary": "Order consent by evidence time with revocation first on ties, reject conflicting IDs and isolate tenant exports and purges",
+					"symbols": [
+						"createMessagingConsentLedger"
+					]
+				},
+				{
+					"kind": "changed",
+					"summary": "Reject invalid windows, duplicate sources and out-of-period audit events",
+					"symbols": [
+						"collectEvidence"
+					]
+				}
+			],
+			"date": "2026-12-19",
+			"version": "0.13.0"
+		},
+		{
+			"changes": [
+				{
 					"kind": "internal",
 					"summary": "Ship an offline SOC 2 starter, API and integration guide, threat model, upgrade procedure and reproducible benchmark"
 				}
