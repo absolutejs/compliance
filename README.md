@@ -6,6 +6,17 @@
 primitives. None of them know about a specific framework — SOC2,
 HIPAA, ISO 27001, and GDPR all map onto the same shape.
 
+## Upgrading to 0.13
+
+Run `absolute doctor --compliance` or `absolute-doctor --compliance` in the consuming project. The provider checks imported calls without running the application. Dynamic values and actual evidence need runtime verification. Use `--metadata-only` to disable execution of installed providers.
+
+- `runRetention` and `runErasure` now preview by default. Pass `dryRun: false` only after approval. The destructive manifest tool already requires approval and opts in. Review the error list before reporting success. A later batch or audit failure cannot undo an earlier external deletion. Reconcile the records before retrying.
+- Run one sweep per tenant. Omitted tenant means only unscoped records. Every executable row must carry an exact tenant match, a stable ID and a nonnegative integer `createdAt` strictly before the effective cutoff. Validate and recheck eligibility in the deleter transaction. Keep holds and exemptions in the host policy. Unknown classifications, invalid overrides and duplicate registrations block the plan.
+- Use trusted evidence timestamps in milliseconds. Both consent stores sort newest first, then revocations before grants, then descending ID. Late delivery cannot restore revoked permission. Review old decisions with equal timestamps before rollout. A later grant requires genuinely new evidence. Validate event authenticity and clock skew before recording.
+- Export and purge only the requested tenant, including when no tenant is supplied. Preserve the current decision unless an approved erasure requires removing it. Use globally unique immutable event IDs. Identical retries deduplicate while retained. Reusing a retained ID for different evidence fails. Keep a separate replay barrier if events can arrive after purge.
+- Custom stores must implement the same ordering, conflict and isolation rules. PostgreSQL keeps the v2 table and reads previous string-encoded evidence. New writes use JSONB objects. Bind the audit sink and store to the same host transaction when atomicity is required. Otherwise an audit failure can follow a committed consent change. Reconcile by event ID before retrying.
+- Audit 0.3 provides an append handle. For evidence, supply an independent paginated reader with a timestamp on every event, matching the requested prefix and the half-open period. Reject incomplete bundles when any source fails. Use the [signed readiness guide](SOC2.md) for archived assessments.
+
 ## Messaging consent
 
 The messaging consent ledger records immutable grant/revocation evidence at an
@@ -89,7 +100,7 @@ Orchestrator. Each scanner streams expired records for a
 classification; each deleter removes them (batched). Per-scanner
 failures are isolated. Optional audit broker logs a
 `'compliance.retention.swept'` event per class. `dryRun: true`
-counts without deleting.
+counts without deleting. The example below is a preview.
 
 ```ts
 const report = await runRetention({
@@ -141,6 +152,7 @@ const bundle = await runSubjectAccess({
 });
 
 await runErasure({
+  dryRun: true,
   policy,
   audit: broker,
   subject: { tenant: "acme", subjectId: "u-1" },

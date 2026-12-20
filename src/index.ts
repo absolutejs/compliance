@@ -157,6 +157,14 @@ function settings(cls: Partial<Classification>) {
 export const createCompliancePolicy = (
   policy: CompliancePolicy,
 ): CompliancePolicy => {
+  for (const registry of [
+    policy.classifications,
+    policy.tenantOverrides === undefined ? {} : policy.tenantOverrides,
+    ...Object.values(policy.tenantOverrides ?? {}),
+  ]) {
+    if (!registry || typeof registry !== "object" || Array.isArray(registry))
+      throw Error("compliance: invalid classification registry");
+  }
   for (const [id, cls] of Object.entries(policy.classifications)) {
     validName(id);
     settings(cls);
@@ -369,11 +377,12 @@ export const runRetention = async (
   if (!Number.isSafeInteger(batchSize) || batchSize < 1)
     throw Error("compliance: invalid batchSize");
   const execute = input.dryRun === false;
+  const deleters = { ...input.deleters };
   const tenant = input.tenant;
   if (tenant !== undefined) validName(tenant);
   const policy = createCompliancePolicy(structuredClone(input.policy));
   const scanners = input.scanners.map((scanner) => ({
-    ...scanner,
+    classification: scanner.classification,
     scan: scanner.scan.bind(scanner),
   }));
   unique(scanners.map((s) => s.classification));
@@ -393,8 +402,7 @@ export const runRetention = async (
     else if (
       execute &&
       resolved.retentionMs !== Infinity &&
-      (!Object.hasOwn(input.deleters, id) ||
-        typeof input.deleters[id] !== "function")
+      (!Object.hasOwn(deleters, id) || typeof deleters[id] !== "function")
     )
       errors.push({
         classification: id,
@@ -434,7 +442,7 @@ export const runRetention = async (
         batch.length = 0;
         return;
       }
-      const deleter = input.deleters[scanner.classification];
+      const deleter = deleters[scanner.classification];
       if (deleter === undefined) {
         throw new Error(
           `compliance: no deleter for classification '${scanner.classification}'`,
@@ -750,7 +758,7 @@ export const runErasure = async (input: {
     endedAt,
     errors,
     startedAt,
-    subject: subject,
+    subject,
   };
 };
 

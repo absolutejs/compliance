@@ -370,19 +370,22 @@ export const createMessagingConsentLedger = (input: {
     scope: MessagingConsentScope,
     evidence: MessagingConsentEvidence,
   ) => {
+    scope = { ...scope };
+    evidence = structuredClone(evidence);
     const result: MessagingConsentRecord = {
       ...scope,
-      evidence: structuredClone(evidence),
+      evidence,
       id: evidence.idempotencyKey ?? input.id?.() ?? crypto.randomUUID(),
       status,
     };
     validateRecord(result);
-    const inserted = await input.store.append(result);
+    const inserted = await input.store.append(structuredClone(result));
     if (inserted)
       await input.audit?.append({
         kind: `compliance.messaging-consent.${status}`,
         ...(scope.tenant === undefined ? {} : { actor: scope.tenant }),
         metadata: {
+          eventId: result.id,
           reference: evidence.reference,
           programId: scope.programId,
           purpose: scope.purpose,
@@ -395,6 +398,7 @@ export const createMessagingConsentLedger = (input: {
   };
   return {
     decision: async (scope) => {
+      scope = { ...scope };
       validateScope(scope);
       const latest = await input.store.latest(scope);
       if (latest === undefined)
@@ -407,7 +411,7 @@ export const createMessagingConsentLedger = (input: {
         : { allowed: false, code: "revoked", record: latest };
     },
     grant: (scope, evidence) => record("granted", scope, evidence),
-    history: input.store.history,
+    history: input.store.history.bind(input.store),
     revoke: (scope, evidence) => record("revoked", scope, evidence),
     store: input.store,
   };

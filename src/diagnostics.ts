@@ -71,7 +71,53 @@ function inspect(call: ImportedCall): Pick<Finding, "detail" | "status"> {
   }
   if (call.invalidOptions) issues.add("Supply an options object.");
   const name = call.name;
-  if (name === "createMemoryMessagingConsentStore") {
+  if (call.method && name === "createMessagingConsentLedger") {
+    for (const k of ["recipient", "programId", "purpose"])
+      check(field(k), text, "Supply a nonempty consent scope.");
+    check(field("tenant"), text, "Supply a nonempty tenant.", true);
+    check(
+      field("transport"),
+      (v) => ["sms", "mms", "rcs", "whatsapp"].includes(v),
+      "Use a supported consent transport.",
+    );
+    if (call.method === "grant" || call.method === "revoke") {
+      check(
+        call.argumentLiteral!(1, "source"),
+        text,
+        "Supply a consent source.",
+      );
+      check(
+        call.argumentLiteral!(1, "at"),
+        count,
+        "Supply an integer consent timestamp.",
+      );
+      check(
+        call.argumentLiteral!(1, "idempotencyKey"),
+        text,
+        "Use a nonempty consent event ID.",
+        true,
+      );
+    }
+  } else if (call.method === "purge" || call.method === "exportRecipient") {
+    check(field("tenant"), text, "Supply a nonempty tenant.", true);
+    check(
+      field("recipient"),
+      text,
+      "Use a nonempty recipient.",
+      call.method === "purge",
+    );
+    if (call.method === "purge") {
+      check(field("before"), count, "Supply a nonnegative purge cutoff.");
+      check(
+        field("preserveCurrent"),
+        (v) => typeof v === "boolean",
+        "Use a boolean preserveCurrent.",
+        true,
+      );
+      if (field("preserveCurrent") === false)
+        warning = "Purging the current consent decision needs separate review.";
+    }
+  } else if (name === "createMemoryMessagingConsentStore") {
     if (!call.outsideProduction)
       warning =
         "Memory consent history disappears on restart. Use durable storage in production.";
@@ -245,7 +291,12 @@ const provider: DiagnosticsProvider = {
       (code) => code.includes(pkg),
       (call, { id, file, label }) => {
         if (
-          call.method ||
+          (call.method &&
+            ![
+              "createMessagingConsentLedger",
+              "createPostgresMessagingConsentStore",
+              "createMemoryMessagingConsentStore",
+            ].includes(call.name)) ||
           !(call.from === pkg
             ? base.has(call.name)
             : call.from === pkg + "/soc2" && soc.has(call.name))
@@ -261,13 +312,25 @@ const provider: DiagnosticsProvider = {
             };
         findings.push({
           id,
-          label: label.slice(-76) + " " + call.name,
+          label:
+            label.slice(-62) +
+            " " +
+            call.name +
+            (call.method ? "." + call.method : ""),
           ...result,
         });
       },
       ctx.signal,
       {
         followImports: true,
+        methods: new Set([
+          "grant",
+          "revoke",
+          "decision",
+          "history",
+          "purge",
+          "exportRecipient",
+        ]),
       },
     );
     if (
