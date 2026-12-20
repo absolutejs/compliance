@@ -188,6 +188,8 @@ retention, and erasure-exempt behavior without forking the policy.
 
 ## SOC 2 evidence review
 
+Try the [offline starter](https://github.com/absolutejs/compliance/blob/main/examples/starter.mjs), read the [server guide](SOC2.md), or follow the [continuous compliance roadmap](https://github.com/absolutejs/compliance/blob/main/SOC2-ROADMAP.md).
+
 [Start with the verified sample, API reference, integration matrix, upgrade instructions, threat model and benchmark](https://github.com/absolutejs/compliance/blob/main/SOC2.md). The matching version of the guide ships as `SOC2.md` in the package.
 
 ```sh
