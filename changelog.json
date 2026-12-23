@@ -6,6 +6,16 @@
 			"changes": [
 				{
 					"kind": "added",
+					"summary": "Support Dispatch 0.13."
+				}
+			],
+			"date": "2026-12-23",
+			"version": "0.13.3"
+		},
+		{
+			"changes": [
+				{
+					"kind": "added",
 					"summary": "Support Dispatch 0.12 and its protected native push lifecycle."
 				}
 			],
