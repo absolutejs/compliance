@@ -349,3 +349,13 @@ Use `freezeSample` with trusted scoped assessment input and a selected control, 
 Store the exact returned bytes in a private, append-only host history. Bind the configured recipient to the freeze event. Use `reviewHistory` on a complete sequence on every operation. Supply current server time and record an independently authorized approval of the exact digest before sharing. Each amendment references the previous digest and requires a new approval. Expiration is exclusive, no more than seven days after freezing. Revocation ends the thread. Structured requests and responses carry no free text.
 
 The host must authenticate and authorize every actor, serialize transitions, reject stale writes, protect the original log and prevent direct file access. Reviewers must never receive the raw event stream or the internal replay state. Serve only the current active sample after recording its authorized access. Use `verifySample` with an independently retained digest for older downloads. Digests are integrity checks, not signatures. Revocation cannot recall downloaded copies.
+
+## Health
+
+`@absolutejs/compliance` has no health checks of its own. Policy decisions
+(classification, residency, retention, subject requests, erasure) are computed
+in memory. Evidence collection fails closed and says so in the report: a source
+that can't be read is `source-unavailable`, and counts that can't be read are
+left out rather than guessed; raw error text is dropped because it may hold
+sensitive data. The evidence report is the health signal for evidence
+collection.
