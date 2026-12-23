@@ -6,6 +6,16 @@
 			"changes": [
 				{
 					"kind": "added",
+					"summary": "Support Dispatch 0.12 and its protected native push lifecycle."
+				}
+			],
+			"date": "2026-12-23",
+			"version": "0.13.2"
+		},
+		{
+			"changes": [
+				{
+					"kind": "added",
 					"summary": "Support protected Dispatch 0.11 with consent checks on each provider route.",
 					"symbols": [
 						"createMessagingConsentDispatchPolicy"
