@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/compliance",
-  "version": "0.15.0",
+  "version": "0.15.1",
   "description": "Framework-agnostic compliance policy used by the hosted AbsoluteJS.ai platform: data classification, residency, retention, subject requests, erasure, and evidence bundles.",
   "repository": {
     "type": "git",
@@ -93,7 +93,7 @@
     "typescript": "^5.9.0",
     "@absolutejs/doctor": "0.44.0",
     "@absolutejs/audit": "0.3.0",
-    "drizzle-orm": "1.0.0-rc.4",
+    "drizzle-orm": "1.0.0-rc.6",
     "@electric-sql/pglite": "^0.5.16"
   },
   "peerDependencies": {
