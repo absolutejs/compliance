@@ -25,39 +25,39 @@ To adapt the starter, replace the check with two independently sourced lists of 
 
 Use the installed declarations under `dist/soc2*.d.ts` for the complete field types. Import only the public subpath. Times are Unix milliseconds. Use UTC day starts for coverage dates, and retain each source's actual observation time. Errors from invalid inputs must block publication. Do not convert them to a successful empty population.
 
-| Export | Inputs and result |
-| --- | --- |
-| `categories`, `criteria`, `catalogVersion`, `isCriterion` | Original readiness prompts grouped by area, their version and an identifier guard. Preserve the version with frozen reports. |
-| `dayMs`, `dayStart` | Day length and UTC boundary for a timestamp. |
-| `populationCriteria`, `populationCollector` | Map a supported population kind, check descriptor and asynchronous roster reader to a daily collector. |
-| `reconcilePopulation` | Compare expected and completed identifiers. Reject duplicate or unexpected IDs. Return population and exceptions. |
-| `collectDaily` | Supply scope, collectors and optional clock and timeout. Each collector receives an abort signal. Failure, timeout and zero population remain unavailable. Enforce cancellation in the adapter too. |
-| `validateSubmission`, `reviewSubmission` | Validate submission, scope and time. Add one independent review to a submission. Rejections need a reason reference. |
-| `assessSoc2` | Supply AssessmentInput with days, cutoff, selected categories including Security, checks, observations and submissions. Returns coverage, states and daily gaps. |
-| `soc2EvidenceSource` | Wrap an assessment for the main package's evidence collector, with matching period. |
-| `exportSoc2`, `verifySoc2Digest` | Produce internal JSON with SHA-256 and check exact text against a trusted digest. Internal reports contain references and actor IDs. |
-| `reviewSource`, `incidentStages` | Evaluate a trusted SourceEvidence snapshot against an independent EvidenceScope. Inspect status, expected count, unexpected rows and per-sample issues. The incident sequence names the required stages. |
-| `reconcileCollections` | Compare source windows and receipts as of a cutoff. Separate missed, late, behind, failed, unconfigured, verified-empty and mismatched collections. |
-| `traceRelease` | Supply ReleaseInput, review source and cutoff. Returns a record, JSON and digest. Check authorization and artifact status separately. |
-| `githubReviewSource`, `githubDeploymentSource` | Build read-only adapters from repository and host-injected transport. Resolve a PR snapshot or the exact deployment workflow attempt. Keep tokens in the transport. |
-| `appendEvidence` | Pass EvidenceStorage, independent ArchiveTrust and a trusted write with signing callback. Atomically commit the event and file mutation and retain the returned head independently. |
-| `verifyEvidenceArchive`, `restoreEvidence` | Replay a bounded snapshot under independent trust. Restore a retained record by ID to exact bytes, cutoff and digest. |
-| `assessException` | Replay scoped events as of a cutoff. Returns owner, risk, deadline, overdue flag, acceptance and correction state. |
-| `freezeSample`, `verifySample` | Project one control using server-resolved findings and selected hashes from accepted records fully within the period. Verify exact JSON against an independent SHA-256. |
-| `reviewHistory` | Replay ordered ReviewerEvent records with trusted ReviewerScope and current time. Check active status and append a matching authorized access event before serving the current file. Never expose the full replay state. |
+| Export                                                    | Inputs and result                                                                                                                                                                                                        |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `categories`, `criteria`, `catalogVersion`, `isCriterion` | Original readiness prompts grouped by area, their version and an identifier guard. Preserve the version with frozen reports.                                                                                             |
+| `dayMs`, `dayStart`                                       | Day length and UTC boundary for a timestamp.                                                                                                                                                                             |
+| `populationCriteria`, `populationCollector`               | Map a supported population kind, check descriptor and asynchronous roster reader to a daily collector.                                                                                                                   |
+| `reconcilePopulation`                                     | Compare expected and completed identifiers. Reject duplicate or unexpected IDs. Return population and exceptions.                                                                                                        |
+| `collectDaily`                                            | Supply scope, collectors and optional clock and timeout. Each collector receives an abort signal. Failure, timeout and zero population remain unavailable. Enforce cancellation in the adapter too.                      |
+| `validateSubmission`, `reviewSubmission`                  | Validate submission, scope and time. Add one independent review to a submission. Rejections need a reason reference.                                                                                                     |
+| `assessSoc2`                                              | Supply AssessmentInput with days, cutoff, selected categories including Security, checks, observations and submissions. Returns coverage, states and daily gaps.                                                         |
+| `soc2EvidenceSource`                                      | Wrap an assessment for the main package's evidence collector, with matching period.                                                                                                                                      |
+| `exportSoc2`, `verifySoc2Digest`                          | Produce internal JSON with SHA-256 and check exact text against a trusted digest. Internal reports contain references and actor IDs.                                                                                     |
+| `reviewSource`, `incidentStages`                          | Evaluate a trusted SourceEvidence snapshot against an independent EvidenceScope. Inspect status, expected count, unexpected rows and per-sample issues. The incident sequence names the required stages.                 |
+| `reconcileCollections`                                    | Compare source windows and receipts as of a cutoff. Separate missed, late, behind, failed, unconfigured, verified-empty and mismatched collections.                                                                      |
+| `traceRelease`                                            | Supply ReleaseInput, review source and cutoff. Returns a record, JSON and digest. Check authorization and artifact status separately.                                                                                    |
+| `githubReviewSource`, `githubDeploymentSource`            | Build read-only adapters from repository and host-injected transport. Resolve a PR snapshot or the exact deployment workflow attempt. Keep tokens in the transport.                                                      |
+| `appendEvidence`                                          | Pass EvidenceStorage, independent ArchiveTrust and a trusted write with signing callback. Atomically commit the event and file mutation and retain the returned head independently.                                      |
+| `verifyEvidenceArchive`, `restoreEvidence`                | Replay a bounded snapshot under independent trust. Restore a retained record by ID to exact bytes, cutoff and digest.                                                                                                    |
+| `assessException`                                         | Replay scoped events as of a cutoff. Returns owner, risk, deadline, overdue flag, acceptance and correction state.                                                                                                       |
+| `freezeSample`, `verifySample`                            | Project one control using server-resolved findings and selected hashes from accepted records fully within the period. Verify exact JSON against an independent SHA-256.                                                  |
+| `reviewHistory`                                           | Replay ordered ReviewerEvent records with trusted ReviewerScope and current time. Check active status and append a matching authorized access event before serving the current file. Never expose the full replay state. |
 
 ## Integration matrix
 
-| Capability | Exercised path | Host responsibility and remaining proof |
-| --- | --- | --- |
-| Daily register | Database-backed app pilot with synthetic accounts | Scope all queries and store original observations. Run an independent monitor for stopped collectors. |
-| Publication integrity | Separate documentation app renders its own views and compares the search index to the selected Git revision | Preserve a complete roster. This establishes local content correspondence only. |
-| Release review | Offline PR fixtures and injected GitHub readers | Establish complete deployment inventory, author mapping, effective policy, artifact verification and traffic handoff independently. |
-| Access and workforce | Synthetic quarterly grants, departures, onboarding and training | Obtain an authorized roster and each system's complete grant inventory. |
-| Recovery and incidents | Isolated SQLite restore and synthetic dispatch receipts | Test actual provider restores, business objectives and alert delivery. |
-| Processing and privacy | Local settlement checks, erasure steps and simulated downstream receipts | Reconcile independent billing totals, consent history and processor confirmations. |
-| Vendors | Synthetic obligations, expirations and accepted risk | Maintain a complete vendor roster and restricted source references. |
-| Archive and review | Local signed history with key rotation, separate reviewer and revocation fixtures | Provision protected storage, independent checkpoints, retention, verified sessions and recipient-specific grants before external use. |
+| Capability             | Exercised path                                                                                              | Host responsibility and remaining proof                                                                                               |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Daily register         | Database-backed app pilot with synthetic accounts                                                           | Scope all queries and store original observations. Run an independent monitor for stopped collectors.                                 |
+| Publication integrity  | Separate documentation app renders its own views and compares the search index to the selected Git revision | Preserve a complete roster. This establishes local content correspondence only.                                                       |
+| Release review         | Offline PR fixtures and injected GitHub readers                                                             | Establish complete deployment inventory, author mapping, effective policy, artifact verification and traffic handoff independently.   |
+| Access and workforce   | Synthetic quarterly grants, departures, onboarding and training                                             | Obtain an authorized roster and each system's complete grant inventory.                                                               |
+| Recovery and incidents | Isolated SQLite restore and synthetic dispatch receipts                                                     | Test actual provider restores, business objectives and alert delivery.                                                                |
+| Processing and privacy | Local settlement checks, erasure steps and simulated downstream receipts                                    | Reconcile independent billing totals, consent history and processor confirmations.                                                    |
+| Vendors                | Synthetic obligations, expirations and accepted risk                                                        | Maintain a complete vendor roster and restricted source references.                                                                   |
+| Archive and review     | Local signed history with key rotation, separate reviewer and revocation fixtures                           | Provision protected storage, independent checkpoints, retention, verified sessions and recipient-specific grants before external use. |
 
 Only the two application pilots exercised application-specific paths. The reusable fixtures do not install live connectors. The service owner controls access, data location, retention and implementation choices.
 
@@ -65,14 +65,14 @@ Only the two application pilots exercised application-specific paths. The reusab
 
 Treat provider responses, client fields, attachments, links and stored records as untrusted. Protect the boundary between a tenant, the collection worker, the evidence store and the reviewer. Restrict the worker to source metadata. Require independent authenticated principals for decisions.
 
-| Failure | Required control | Negative check |
-| --- | --- | --- |
-| Wrong tenant or environment | Resolve scope from the authenticated host. Partition all jobs, queries and caches. AssessmentInput has system and environment only, so enforce organization before assembling it. | Substitute each scope field and recipient. |
-| Lost source or incomplete pagination | Reconcile against an independently maintained schedule and denominator. Monitor the monitor from another process. | Stop one collector entirely and retain the missed interval. |
-| False approval | Resolve authors, authorized humans, effective time and exact revision. | Try self-review, stale approvals and reviews after merge. |
-| Replaced archive or rollback | Restrict signing, pin public keys, retain trusted heads separately, encrypt data and enforce retention at storage. | Change one byte, truncate a copy and replay an event. |
-| Overbroad disclosure | Keep logs metadata-only. Review small counts and known hashes. Use a dedicated account, current MFA, no impersonation, no-store responses and bounded grants. | Check canary values, a second sample, revoked access and the expiry boundary. |
-| Conflicting decisions | Serialize updates and access against the same sequence. Reject stale versions. | Race access against revocation and recheck before sending bytes. |
+| Failure                              | Required control                                                                                                                                                                  | Negative check                                                                |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Wrong tenant or environment          | Resolve scope from the authenticated host. Partition all jobs, queries and caches. AssessmentInput has system and environment only, so enforce organization before assembling it. | Substitute each scope field and recipient.                                    |
+| Lost source or incomplete pagination | Reconcile against an independently maintained schedule and denominator. Monitor the monitor from another process.                                                                 | Stop one collector entirely and retain the missed interval.                   |
+| False approval                       | Resolve authors, authorized humans, effective time and exact revision.                                                                                                            | Try self-review, stale approvals and reviews after merge.                     |
+| Replaced archive or rollback         | Restrict signing, pin public keys, retain trusted heads separately, encrypt data and enforce retention at storage.                                                                | Change one byte, truncate a copy and replay an event.                         |
+| Overbroad disclosure                 | Keep logs metadata-only. Review small counts and known hashes. Use a dedicated account, current MFA, no impersonation, no-store responses and bounded grants.                     | Check canary values, a second sample, revoked access and the expiry boundary. |
+| Conflicting decisions                | Serialize updates and access against the same sequence. Reject stale versions.                                                                                                    | Race access against revocation and recheck before sending bytes.              |
 
 Hashes alone provide no authenticity. A hostile source can report false data, a compromised signer can sign it, and the package cannot recall downloaded copies. Resolve these risks with independent controls. Never use a dashboard percentage as a prediction of an examination result.
 
@@ -97,17 +97,47 @@ The median covers collection through verification and negative checks. It exclud
 
 Keep a restricted copy for each service. The package release does not cover any hosting operation. Start every row as unconfirmed. Record the decision date, named approver and evidence reference for each row.
 
-| Owner | Decision to record |
-| --- | --- |
-| Management | Legal entity, accountable executive, service name, customers, commitments and explicit exclusions |
-| Engineering | Production boundaries, applications, infrastructure, personnel, data classes, data flows and customer responsibilities |
-| Security | Selected criteria, controls, owners, review frequency, evidence locations and remediation deadlines |
-| Supplier management | Subservice providers, responsibilities, access, assurance reports and unresolved dependencies |
-| Privacy | Consent, retention, deletion, geography and incident notification commitments |
-| Examination sponsor | Independent firm's agreed scope, period or point in time, deliverables and open requests |
+| Owner               | Decision to record                                                                                                     |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Management          | Legal entity, accountable executive, service name, customers, commitments and explicit exclusions                      |
+| Engineering         | Production boundaries, applications, infrastructure, personnel, data classes, data flows and customer responsibilities |
+| Security            | Selected criteria, controls, owners, review frequency, evidence locations and remediation deadlines                    |
+| Supplier management | Subservice providers, responsibilities, access, assurance reports and unresolved dependencies                          |
+| Privacy             | Consent, retention, deletion, geography and incident notification commitments                                          |
+| Examination sponsor | Independent firm's agreed scope, period or point in time, deliverables and open requests                               |
 
 Keep supplier evidence, incidents, release decisions, reviews and archive trust roots separate for each organization. Never combine pilot records into a hosted-service operating history.
 
 ## Signed readiness review in 0.13
 
 Call `reviewSoc2Evidence` on the server with the original assessment input, an archive snapshot, a record ID, the host's trusted scope, keys and independent checkpoint in `trust`, the current time in `now` and a positive `maxAgeMs`. Capture the exact bytes of `exportSoc2(input).json` at cutoff `input.asOf`. A different report, incorrect scope, invalid archive or future cutoff throws. Treat exceptions as blocked. The result contains only control counts, age and a state of `documented`, `gaps` or `stale`. Verify collection coverage separately using `reconcileCollections` and your independently scheduled windows. Only the host can confirm that every required source and control was included.
+
+## Keeping a register
+
+`@absolutejs/compliance/register` keeps the daily checks, evidence and exceptions an application needs over months. `@absolutejs/compliance/register/postgres` stores them through the application's Drizzle connection. The application supplies its scope, its checks and its sign-in rule.
+
+```ts
+import { createSoc2Register } from "@absolutejs/compliance/register";
+import { createPostgresSoc2RegisterStore } from "@absolutejs/compliance/register/postgres";
+
+const register = createSoc2Register({
+  checks,
+  scope: {
+    environment: "production",
+    organization: "acme",
+    system: "platform",
+  },
+  store: createPostgresSoc2RegisterStore(db),
+});
+
+await register.collect(); // today's checks, once per UTC day
+const { exceptions, report } = await register.read();
+```
+
+Export the five `soc2*` tables from the application's Drizzle schema so its own migrations create them.
+
+- The first result of a day stands. A failed check cannot be replaced, and a missed day is never filled in.
+- `submit` and `review` refuse a review by the person who submitted. The database refuses it too.
+- Methods that change something return `false` when the change is refused.
+- `actor` is trusted. Authenticate the person, require a second factor and refuse impersonation before calling, and log each call.
+- Whoever can write to the database can still change history. Send exports, or their digests, somewhere that person cannot reach.

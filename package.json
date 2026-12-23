@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/compliance",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "description": "Framework-agnostic compliance policy used by the hosted AbsoluteJS.ai platform: data classification, residency, retention, subject requests, erasure, and evidence bundles.",
   "repository": {
     "type": "git",
@@ -36,6 +36,16 @@
     "./diagnostics": {
       "types": "./dist/diagnostics.d.ts",
       "import": "./dist/diagnostics.js"
+    },
+    "./register": {
+      "types": "./dist/register.d.ts",
+      "import": "./dist/register.js",
+      "default": "./dist/register.js"
+    },
+    "./register/postgres": {
+      "types": "./dist/registerPostgres.d.ts",
+      "import": "./dist/registerPostgres.js",
+      "default": "./dist/registerPostgres.js"
     }
   },
   "publishConfig": {
@@ -52,7 +62,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "rm -rf dist && bun build src/index.ts src/soc2.ts src/manifest.ts --outdir dist --root ./src --sourcemap --target=bun --external @absolutejs/dispatch && bun build src/diagnostics.ts --outdir dist --target=bun --minify --metafile=dist/diagnostics.meta.json && bun scripts/notices.ts && tsc --project tsconfig.build.json && absolute-manifest emit",
+    "build": "rm -rf dist && bun build src/index.ts src/soc2.ts src/register.ts src/registerPostgres.ts src/manifest.ts --outdir dist --root ./src --sourcemap --target=bun --external @absolutejs/dispatch --external drizzle-orm && bun build src/diagnostics.ts --outdir dist --target=bun --minify --metafile=dist/diagnostics.meta.json && bun scripts/notices.ts && tsc --project tsconfig.build.json && absolute-manifest emit",
     "test": "bun test tests/",
     "typecheck": "absolute typecheck",
     "format": "prettier --write \"./**/*.{ts,json,md}\"",
@@ -82,13 +92,19 @@
     "prettier": "^3.8.3",
     "typescript": "^5.9.0",
     "@absolutejs/doctor": "0.44.0",
-    "@absolutejs/audit": "0.3.0"
+    "@absolutejs/audit": "0.3.0",
+    "drizzle-orm": "1.0.0-rc.4",
+    "@electric-sql/pglite": "^0.5.16"
   },
   "peerDependencies": {
-    "@absolutejs/dispatch": ">=0.14.0 <0.15.0"
+    "@absolutejs/dispatch": ">=0.14.0 <0.15.0",
+    "drizzle-orm": ">=1.0.0-rc.4 <2"
   },
   "peerDependenciesMeta": {
     "@absolutejs/dispatch": {
+      "optional": true
+    },
+    "drizzle-orm": {
       "optional": true
     }
   },
