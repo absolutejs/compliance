@@ -363,3 +363,33 @@ collection.
 ### Dispatch 0.11
 
 Keep createMessagingConsentDispatchPolicy in the policies list and configure Dispatch protection separately. Require consent for each transport, including fallback routes, and check live permission per attempt. Stop old senders and quarantine legacy keys before enabling new grants. Use synthetic mode only for offline fixtures.
+
+### Notification history and 0.14 cutover
+
+Stop all producers and consumers. Inventory legacy keys, preserve denials and
+destination blocks, quarantine old queued work and start a new Dispatch cutover.
+Install NOTIFICATION_SCHEMA_SQL. Pass a READ COMMITTED transaction runner to
+postgresNotificationStore. Custom stores must serialize all operations per
+tenant, roll back on failure and keep replay records indefinitely.
+
+Use createNotificationPreferences with trusted host callbacks. During offline
+adopt, verify ownership, evidence, timestamp and reviewer independently. Hold
+unverifiable grants in quarantine. An unverifiable denial stops cutover.
+Keep the original evidence in protected host storage. Use opaque approval
+references. Resolve each target to its current owner, canonical destination
+and current permission revision. Check the exact operation, purpose, evidence
+and message fingerprint in resolve. Allow essentialApproved only under
+separately verified rules. Prepare before enqueue and pass the service as
+Dispatch protection.preferences. Any change requires a fresh operation.
+
+In recordStop verify the authenticated event, use its stable source-scoped ID
+and original timestamp, and await record with kind block before returning true.
+Use canonical E.164 for SMS, MMS and RCS. Block permanent bounces likewise.
+START alone never clears a block. Independently verify a later clear referencing
+each original block ID. A new grant cannot clear a block.
+
+Call quarantineQueued(tenant, operation, review) for every identifiable old
+operation. This fence survives later approval attempts. For unauthenticated or
+incomplete records keep the original queue offline. Use stable first-observed
+times for provider events without a trustworthy source timestamp. Scope event
+IDs to provider, account and stream. Never use a phone number as evidence text.

@@ -82,6 +82,7 @@ function validateRecord(record: MessagingConsentRecord) {
   if (
     !["granted", "revoked"].includes(record.status) ||
     !Number.isSafeInteger(record.evidence.at) ||
+    record.evidence.at > Date.now() ||
     record.evidence.at < 0
   )
     throw new TypeError("compliance: invalid consent record");

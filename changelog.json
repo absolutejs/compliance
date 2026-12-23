@@ -5,6 +5,23 @@
 		{
 			"changes": [
 				{
+					"kind": "breaking",
+					"migration": {
+						"manual": true,
+						"instruction": "Review legacy denials and grants offline, quarantine old jobs and prepare recipient revisions for Dispatch 0.14."
+					},
+					"summary": "Add transactional notification preferences and destination suppression. Reject future consent evidence.",
+					"symbols": [
+						"createMessagingConsentLedger"
+					]
+				}
+			],
+			"date": "2026-12-23",
+			"version": "0.14.0"
+		},
+		{
+			"changes": [
+				{
 					"kind": "added",
 					"summary": "Support Dispatch 0.13."
 				}
