@@ -5,6 +5,23 @@
 		{
 			"changes": [
 				{
+					"kind": "fixed",
+					"summary": "The register's Postgres tables type-check in applications on Drizzle 1.0.0-rc.6.",
+					"symbols": [
+						"soc2Observations",
+						"soc2Submissions",
+						"soc2Reviews",
+						"soc2ExceptionEvents",
+						"soc2Exports"
+					]
+				}
+			],
+			"date": "2026-12-23",
+			"version": "0.15.1"
+		},
+		{
+			"changes": [
+				{
 					"kind": "added",
 					"summary": "A SOC 2 register that keeps daily checks, evidence and exceptions, with a Postgres store. The first result of a day stands, and nobody can review their own evidence.",
 					"symbols": [
