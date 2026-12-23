@@ -6,6 +6,19 @@
 			"changes": [
 				{
 					"kind": "added",
+					"summary": "Support protected Dispatch 0.11 with consent checks on each provider route.",
+					"symbols": [
+						"createMessagingConsentDispatchPolicy"
+					]
+				}
+			],
+			"date": "2026-12-23",
+			"version": "0.13.1"
+		},
+		{
+			"changes": [
+				{
+					"kind": "added",
 					"summary": "Check signed evidence scope, report bytes, freshness and readiness",
 					"symbols": [
 						"reviewSoc2Evidence"

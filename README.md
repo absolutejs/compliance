@@ -359,3 +359,7 @@ that can't be read is `source-unavailable`, and counts that can't be read are
 left out rather than guessed; raw error text is dropped because it may hold
 sensitive data. The evidence report is the health signal for evidence
 collection.
+
+### Dispatch 0.11
+
+Keep createMessagingConsentDispatchPolicy in the policies list and configure Dispatch protection separately. Require consent for each transport, including fallback routes, and check live permission per attempt. Stop old senders and quarantine legacy keys before enabling new grants. Use synthetic mode only for offline fixtures.

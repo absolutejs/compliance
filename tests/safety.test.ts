@@ -103,6 +103,7 @@ test("Dispatch blocks revoked fallback before adapter and Audit records both dec
   });
   const messaging = memoryMessagingAdapter();
   const dispatcher = createDispatcher({
+    synthetic: true,
     onError: () => {},
     messaging,
     policies: [createMessagingConsentDispatchPolicy({ ledger })],
